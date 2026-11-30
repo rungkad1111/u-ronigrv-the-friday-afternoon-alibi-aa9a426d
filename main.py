@@ -16,20 +16,38 @@ ENTRY = (
 )
 
 
+def validate_entry(text: str) -> str:
+    """Validate the entry against the platform gate before writing.
+
+    Gate: 1-160 characters, not only whitespace, UTF-8 text.
+    Raises ValueError with a clear message when the gate fails.
+    """
+    if not (1 <= len(text) <= 160):
+        raise ValueError(
+            f"entry length {len(text)} outside 1-160 gate"
+        )
+    if not text.strip():
+        raise ValueError("entry is only whitespace")
+    return text
+
+
 def main() -> int:
     output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    # Mirror the platform gate before writing: 1-160 characters, not only
-    # whitespace, UTF-8 text.
-    if not (1 <= len(ENTRY) <= 160):
-        print(f"entry length {len(ENTRY)} outside 1-160 gate", file=sys.stderr)
-        return 1
-    if not ENTRY.strip():
-        print("entry is only whitespace", file=sys.stderr)
+    try:
+        line = validate_entry(ENTRY)
+    except ValueError as exc:
+        print(f"entry rejected: {exc}", file=sys.stderr)
         return 1
     os.makedirs(output_dir, exist_ok=True)
     path = os.path.join(output_dir, "entry.txt")
     with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(ENTRY)
+        f.write(line)
+    # Read-back check: the written file must be exactly the validated line.
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        written = f.read()
+    if written != line:
+        print("entry.txt does not match validated entry", file=sys.stderr)
+        return 1
     return 0
 
 
